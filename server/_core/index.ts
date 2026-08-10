@@ -44,6 +44,45 @@ async function startServer() {
       createContext,
     })
   );
+  // Scheduled renewal reminder route
+  app.post("/api/scheduled/renewalReminder", async (req, res) => {
+    try {
+      const { sdk: authSdk } = await import("./sdk");
+      const user = await authSdk.authenticateRequest(req);
+      if (!user.isCron || !user.taskUid) {
+        return res.status(403).json({ error: "cron-only" });
+      }
+
+      const db = await import("../db");
+      const org = await db.getOrganizationByRenewalTaskUid(user.taskUid);
+      if (!org) {
+        return res.json({ ok: true, skipped: "orphan" });
+      }
+
+      // Send renewal reminder to submitter via email
+      const { sendRenewalReminderEmail } = await import("../email");
+      if (org.submitterEmail && org.expiryDate) {
+        await sendRenewalReminderEmail(org.name, org.type, org.submitterEmail, org.expiryDate);
+      }
+
+      // Also notify owner for logging
+      const { notifyOwner } = await import("./notification");
+      await notifyOwner({
+        title: `Annual Renewal Reminder: ${org.name}`,
+        content: `The organization "${org.name}" (${org.type}) is due for annual renewal. Their listing expires on ${org.expiryDate?.toLocaleDateString() || "unknown"}. Submitter email: ${org.submitterEmail || "not provided"}.`,
+      });
+
+      res.json({ ok: true });
+    } catch (error) {
+      res.status(500).json({
+        error: String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+        context: { url: req.originalUrl, taskUid: req.body?.taskUid },
+        timestamp: new Date().toISOString(),
+      });
+    }
+  });
+
   // development mode uses Vite, production mode uses static files
   if (process.env.NODE_ENV === "development") {
     await setupVite(app, server);

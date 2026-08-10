@@ -61,11 +61,16 @@ export default function Home() {
       {/* Header */}
       <header className="fixed top-0 left-0 right-0 z-50 px-6 py-4 flex items-center justify-between bg-background/60 backdrop-blur-xl border-b border-border/30">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-teal-400 flex items-center justify-center">
-            <Globe className="h-4 w-4 text-white" />
-          </div>
+          <img
+            src="/manus-storage/egyouth4climate-logo_965a1f2f.png"
+            alt="EGYouth4Climate - National Committee"
+            className="h-8 w-8 rounded-lg object-contain bg-white p-0.5"
+          />
           <span className="font-display font-bold text-lg text-foreground">
             Egypt Eco Observatory
+          </span>
+          <span className="hidden sm:inline text-xs text-white/40 font-light ml-2">
+            National Committee Initiative
           </span>
         </div>
         <div className="flex items-center gap-3">
@@ -94,14 +99,21 @@ export default function Home() {
 
         {/* Content */}
         <div className="relative w-full px-8 md:px-16 lg:px-24 pb-16 pt-32">
-          {/* Subtitle - upper right */}
-          <div className="absolute top-28 right-8 md:right-16 lg:right-24 text-right">
-            <p className="text-xs md:text-sm text-white/50 font-light tracking-wide uppercase">
-              Mapping Egypt's Environmental Ecosystem
-            </p>
-            <p className="text-xs text-white/30 mt-1">
-              National Climate Committee Initiative
-            </p>
+          {/* Subtitle - upper right with logo */}
+          <div className="absolute top-28 right-8 md:right-16 lg:right-24 text-right flex flex-col items-end gap-3">
+            <img
+              src="/manus-storage/egyouth4climate-logo_965a1f2f.png"
+              alt="EGYouth4Climate - National Committee"
+              className="h-14 w-14 md:h-20 md:w-20 rounded-xl object-contain bg-white/90 p-1 shadow-lg shadow-violet-500/10"
+            />
+            <div>
+              <p className="text-xs md:text-sm text-white/50 font-light tracking-wide uppercase">
+                Mapping Egypt's Environmental Ecosystem
+              </p>
+              <p className="text-xs text-white/30 mt-1">
+                National Climate Committee Initiative
+              </p>
+            </div>
           </div>
 
           {/* Main title - bottom left */}
@@ -327,9 +339,17 @@ export default function Home() {
       {/* Footer */}
       <footer className="py-8 px-8 md:px-16 lg:px-24 border-t border-border/30">
         <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <div className="flex items-center gap-2">
-            <Globe className="h-4 w-4" />
+          <div className="flex items-center gap-3">
+            <img
+              src="/manus-storage/egyouth4climate-logo_965a1f2f.png"
+              alt="EGYouth4Climate"
+              className="h-6 w-6 rounded object-contain bg-white p-0.5"
+            />
             <span>Egypt Climate & Environmental Ecosystem Observatory</span>
+            <span className="hidden md:inline text-white/30">|</span>
+            <span className="hidden md:inline text-white/30 text-xs">
+              EGYouth4Climate National Committee
+            </span>
           </div>
           <span>© {new Date().getFullYear()}</span>
         </div>

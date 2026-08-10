@@ -250,7 +250,11 @@ export default function Register() {
             Home
           </Button>
           <div className="flex items-center gap-2">
-            <Leaf className="h-5 w-5 text-primary" />
+            <img
+              src="/manus-storage/egyouth4climate-logo_965a1f2f.png"
+              alt="EGYouth4Climate"
+              className="h-7 w-7 rounded object-contain bg-white p-0.5"
+            />
             <span className="font-semibold font-display text-card-foreground">
               Egypt Eco Observatory
             </span>

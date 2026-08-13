@@ -38,8 +38,8 @@ export default function Observatory() {
               website: o.profile.website ?? undefined,
               contactEmail: o.profile.contactEmail ?? undefined,
               contactPhone: o.profile.contactPhone ?? undefined,
-              socialLinks: (o.profile.socialLinks as Record<string, string> | null) ?? undefined,
-              tags: (o.profile.tags as string[] | null) ?? undefined,
+              socialLinks: undefined,
+              tags: o.profile.tags ? o.profile.tags.split(",").filter(t => t.trim()) : undefined,
             }
           : undefined,
       }));

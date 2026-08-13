@@ -325,7 +325,7 @@ function AdminContent() {
                       </span>
                     </TableCell>
                     <TableCell className="text-sm">
-                      {org.expiryDate ? new Date(org.expiryDate).toLocaleDateString() : "-"}
+                      {org.expiresAt ? new Date(org.expiresAt).toLocaleDateString() : "-"}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">

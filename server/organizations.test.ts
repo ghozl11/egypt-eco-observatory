@@ -2,8 +2,8 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { appRouter } from "./routers";
 import type { TrpcContext } from "./_core/context";
 
-// Mock db module
-vi.mock("./db", () => ({
+// Mock sheetsDb module (Google Sheets)
+vi.mock("./sheetsDb", () => ({
   getPublicOrganizations: vi.fn(async () => []),
   getAllOrganizations: vi.fn(async () => []),
   getOrganizationById: vi.fn(async (id: number) => {
@@ -12,36 +12,44 @@ vi.mock("./db", () => ({
         id: 1,
         name: "Test NGO",
         type: "NGO",
-        status: "Pending",
+        governorate: "Cairo",
         latitude: 30.0444,
         longitude: 31.2357,
-        governorate: "Cairo",
         foundingYear: 2020,
+        logoUrl: "",
         submitterName: "Test User",
         submitterEmail: "test@example.com",
-        expiryDate: new Date(),
-        lastRenewed: new Date(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        status: "Pending",
+        createdAt: "2024-01-01 00:00:00",
+        updatedAt: "2024-01-01 00:00:00",
+        approvedAt: "",
+        expiresAt: "2025-01-01 00:00:00",
         profile: { description: "A test NGO" },
-        privateData: { adminReviewNotes: null },
+        privateData: { internalNotes: null },
       };
     }
     return undefined;
   }),
   createOrganization: vi.fn(async () => 1),
-  createPublicProfile: vi.fn(async () => 1),
-  createPrivateData: vi.fn(async () => 1),
+  createProfile: vi.fn(async () => 1),
   updateOrganizationStatus: vi.fn(async () => true),
   updateOrganization: vi.fn(async () => true),
-  updatePublicProfile: vi.fn(async () => true),
-  updatePrivateDataField: vi.fn(async () => true),
   deleteOrganization: vi.fn(async () => true),
   renewOrganization: vi.fn(async () => true),
   getOrganizationsDueForRenewal: vi.fn(async () => []),
   getOrganizationCounts: vi.fn(async () => ({ total: 5, byType: {}, byStatus: {}, byMonth: [] })),
   getGovernorateCounts: vi.fn(async () => []),
-  updateRenewalTaskUid: vi.fn(async () => true),
+}));
+
+// Mock email
+vi.mock("./email", () => ({
+  sendApprovalEmail: vi.fn(async () => {}),
+  sendRejectionEmail: vi.fn(async () => {}),
+}));
+
+// Mock heartbeat
+vi.mock("./_core/heartbeat", () => ({
+  createHeartbeatJob: vi.fn(async () => ({ taskUid: "test-task-uid" })),
 }));
 
 // Mock notification

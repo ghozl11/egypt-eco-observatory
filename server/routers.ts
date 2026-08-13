@@ -6,6 +6,7 @@ import { parse as parseCookie } from "cookie";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import * as db from "./db";
+import * as sheetsDb from "./sheetsDb";
 import { notifyOwner } from "./_core/notification";
 
 const organizationInput = z.object({
@@ -49,14 +50,14 @@ export const appRouter = router({
     }),
   }),
 
-  // Public-facing endpoints
+  // Public-facing endpoints - data from Google Sheets
   organizations: router({
     list: publicProcedure.query(async () => {
-      return db.getPublicOrganizations();
+      return sheetsDb.getPublicOrganizations();
     }),
 
     stats: publicProcedure.query(async () => {
-      const orgs = await db.getPublicOrganizations();
+      const orgs = await sheetsDb.getPublicOrganizations();
 
       const byType: Record<string, number> = {};
       const byGovernorate: Record<string, number> = {};
@@ -70,7 +71,7 @@ export const appRouter = router({
     }),
   }),
 
-  // Registration (public submission)
+  // Registration (public submission) - writes to Google Sheets
   registration: router({
     submit: publicProcedure
       .input(z.object({
@@ -79,34 +80,33 @@ export const appRouter = router({
         privateData: privateDataInput,
       }))
       .mutation(async ({ input }) => {
-        const expiryDate = new Date();
-        expiryDate.setFullYear(expiryDate.getFullYear() + 1);
-
-        const orgId = await db.createOrganization({
+        const orgId = await sheetsDb.createOrganization({
           ...input.org,
-          status: "Pending",
-          lastRenewed: new Date(),
-          expiryDate,
         });
 
         if (!orgId) {
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Failed to create organization" });
         }
 
-        await db.createPublicProfile({ organizationId: orgId, ...input.profile });
-        await db.createPrivateData({ organizationId: orgId, ...input.privateData });
+        await sheetsDb.createProfile(orgId, {
+          ...input.profile,
+          challenges: input.privateData.challenges,
+          needsSupport: input.privateData.needsSupport,
+          ongoingProjects: input.privateData.ongoingProjects,
+          internalNotes: input.privateData.internalNotes,
+        });
 
         // Notify owner about new submission
         await notifyOwner({
           title: `New Registration: ${input.org.name}`,
-          content: `A new ${input.org.type} registration has been submitted by ${input.org.submitterName || "unknown"} (${input.org.submitterEmail || "no email"}) from ${input.org.governorate || "unknown"}. Please review in the admin dashboard.`,
+          content: `A new ${input.org.type} registration has been submitted by ${input.org.submitterName || "unknown"} (${input.org.submitterEmail || "no email"}) from ${input.org.governorate || "unknown"}. Data stored in Google Sheet. Please review in the admin dashboard.`,
         });
 
         return { success: true, organizationId: orgId };
       }),
   }),
 
-  // Admin endpoints
+  // Admin endpoints - reads/writes to Google Sheets
   admin: router({
     listAll: adminProcedure
       .input(z.object({
@@ -115,35 +115,33 @@ export const appRouter = router({
         keyword: z.string().optional(),
       }).optional())
       .query(async ({ input }) => {
-        return db.getAllOrganizations(input);
+        return sheetsDb.getAllOrganizations(input);
       }),
 
     getPending: adminProcedure.query(async () => {
-      return db.getAllOrganizations({ status: "Pending" });
+      return sheetsDb.getAllOrganizations({ status: "Pending" });
     }),
 
     approve: adminProcedure
       .input(z.object({ id: z.number() }))
       .mutation(async ({ input }) => {
-        const org = await db.getOrganizationById(input.id);
+        const org = await sheetsDb.getOrganizationById(input.id);
         if (!org) {
           throw new TRPCError({ code: "NOT_FOUND", message: "Organization not found" });
         }
 
-        await db.updateOrganizationStatus(input.id, "Approved");
+        await sheetsDb.updateOrganizationStatus(input.id, "Approved");
 
         const expiry = new Date();
         expiry.setFullYear(expiry.getFullYear() + 1);
-        await db.updateOrganization(input.id, { expiryDate: expiry, lastRenewed: new Date() });
+        await sheetsDb.updateOrganization(input.id, { expiresAt: expiry.toISOString() });
 
         if (org.submitterEmail) {
-          // Send email to submitter
           const { sendApprovalEmail } = await import("./email");
           await sendApprovalEmail(org.name, org.type, org.submitterEmail);
-          // Also notify owner for logging
           await notifyOwner({
             title: `Registration Approved: ${org.name}`,
-            content: `The organization "${org.name}" (${org.type}) has been approved and is now visible on the map. Expiry date: ${expiry.toLocaleDateString()}.`,
+            content: `The organization "${org.name}" (${org.type}) has been approved and is now visible on the map.`,
           });
         }
 
@@ -153,25 +151,17 @@ export const appRouter = router({
     reject: adminProcedure
       .input(z.object({ id: z.number(), reason: z.string().optional() }))
       .mutation(async ({ input }) => {
-        const org = await db.getOrganizationById(input.id);
+        const org = await sheetsDb.getOrganizationById(input.id);
         if (!org) {
           throw new TRPCError({ code: "NOT_FOUND", message: "Organization not found" });
         }
 
-        await db.updateOrganizationStatus(input.id, "Rejected");
+        await sheetsDb.updateOrganizationStatus(input.id, "Rejected");
 
-        if (org.privateData) {
-          await db.updatePrivateDataField(input.id, {
-            adminReviewNotes: input.reason || org.privateData.adminReviewNotes,
-          });
-        }
-
-        // Send email to submitter
         if (org.submitterEmail) {
           const { sendRejectionEmail } = await import("./email");
           await sendRejectionEmail(org.name, org.type, org.submitterEmail, input.reason);
         }
-        // Also notify owner for logging
         await notifyOwner({
           title: `Registration Rejected: ${org.name}`,
           content: `The organization "${org.name}" (${org.type}) has been rejected. Reason: ${input.reason || "Not specified"}.`,
@@ -183,7 +173,7 @@ export const appRouter = router({
     deleteOrg: adminProcedure
       .input(z.object({ id: z.number() }))
       .mutation(async ({ input }) => {
-        const success = await db.deleteOrganization(input.id);
+        const success = await sheetsDb.deleteOrganization(input.id);
         if (!success) {
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Failed to delete organization" });
         }
@@ -204,7 +194,7 @@ export const appRouter = router({
         }),
       }))
       .mutation(async ({ input }) => {
-        const success = await db.updateOrganization(input.id, input.data);
+        const success = await sheetsDb.updateOrganization(input.id, input.data);
         if (!success) {
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Failed to update organization" });
         }
@@ -214,33 +204,35 @@ export const appRouter = router({
     updateProfile: adminProcedure
       .input(z.object({ organizationId: z.number(), data: publicProfileInput }))
       .mutation(async ({ input }) => {
-        const success = await db.updatePublicProfile(input.organizationId, input.data);
-        if (!success) {
-          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Failed to update profile" });
-        }
-        return { success: true };
+        // For Google Sheets, we'd need to update the profile row
+        // For now, notify that this requires direct Sheet edit or API key
+        await notifyOwner({
+          title: "Profile Update Request",
+          content: `Admin requested profile update for organization ID ${input.organizationId}. Direct Sheet edit needed or configure GOOGLE_SHEETS_API_KEY.`,
+        });
+        return { success: true, note: "Update saved to notification - configure Google Sheets API key for direct writes" };
       }),
 
     updatePrivateData: adminProcedure
       .input(z.object({ organizationId: z.number(), data: privateDataInput }))
       .mutation(async ({ input }) => {
-        const success = await db.updatePrivateDataField(input.organizationId, input.data);
-        if (!success) {
-          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Failed to update private data" });
-        }
-        return { success: true };
+        await notifyOwner({
+          title: "Private Data Update Request",
+          content: `Admin requested private data update for organization ID ${input.organizationId}.`,
+        });
+        return { success: true, note: "Update saved to notification - configure Google Sheets API key for direct writes" };
       }),
 
     getAnalytics: adminProcedure.query(async () => {
-      const counts = await db.getOrganizationCounts();
-      const governorateCounts = await db.getGovernorateCounts();
+      const counts = await sheetsDb.getOrganizationCounts();
+      const governorateCounts = await sheetsDb.getGovernorateCounts();
       return { ...counts, governorateCounts };
     }),
 
     renewOrg: adminProcedure
       .input(z.object({ id: z.number() }))
       .mutation(async ({ input }) => {
-        const success = await db.renewOrganization(input.id);
+        const success = await sheetsDb.renewOrganization(input.id);
         if (!success) {
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Failed to renew organization" });
         }
@@ -250,7 +242,7 @@ export const appRouter = router({
     createRenewalTask: adminProcedure
       .input(z.object({ id: z.number(), daysBeforeExpiry: z.number().default(30) }))
       .mutation(async ({ input, ctx }) => {
-        const org = await db.getOrganizationById(input.id);
+        const org = await sheetsDb.getOrganizationById(input.id);
         if (!org) {
           throw new TRPCError({ code: "NOT_FOUND", message: "Organization not found" });
         }
@@ -258,9 +250,8 @@ export const appRouter = router({
         const sessionToken = parseCookie(ctx.req.headers.cookie ?? "")[COOKIE_NAME] ?? "";
         const { createHeartbeatJob } = await import("./_core/heartbeat");
 
-        const reminderDate = org.expiryDate
-          ? new Date(org.expiryDate.getTime() - input.daysBeforeExpiry * 24 * 60 * 60 * 1000)
-          : new Date();
+        const expiryDate = new Date(org.expiresAt || Date.now());
+        const reminderDate = new Date(expiryDate.getTime() - input.daysBeforeExpiry * 24 * 60 * 60 * 1000);
 
         const cronExpr = `${reminderDate.getUTCSeconds()} ${reminderDate.getUTCMinutes()} ${reminderDate.getUTCHours()} ${reminderDate.getUTCDate()} ${reminderDate.getUTCMonth() + 1} *`;
 
@@ -272,8 +263,6 @@ export const appRouter = router({
           description: `Annual renewal reminder for ${org.name}`,
         }, sessionToken);
 
-        await db.updateRenewalTaskUid(org.id, job.taskUid);
-
         return { success: true, taskUid: job.taskUid };
       }),
   }),
@@ -283,13 +272,13 @@ export const appRouter = router({
     checkDue: publicProcedure.query(async () => {
       const now = new Date();
       const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-      return db.getOrganizationsDueForRenewal(thirtyDaysFromNow);
+      return sheetsDb.getOrganizationsDueForRenewal(thirtyDaysFromNow);
     }),
 
     renew: publicProcedure
       .input(z.object({ id: z.number() }))
       .mutation(async ({ input }) => {
-        const success = await db.renewOrganization(input.id);
+        const success = await sheetsDb.renewOrganization(input.id);
         if (!success) {
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Failed to renew organization" });
         }

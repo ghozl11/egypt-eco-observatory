@@ -29,3 +29,8 @@
 - Screenshot tool cannot capture WebGL canvas content - blank appearance is a headless capture limitation
 - Email system uses Forge Data API to find email services; falls back to owner notifications
 - Renewal reminders are automated via Heartbeat scheduled cron jobs
+
+## Migration to GitHub + Cloudflare Pages
+- [ ] Export project to GitHub repository
+- [ ] Add Cloudflare Pages build configuration (output directory)
+- [ ] Deliver GitHub repo link and setup instructions to user

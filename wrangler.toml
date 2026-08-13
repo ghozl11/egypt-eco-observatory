@@ -1,8 +1,19 @@
 name = "egypt-eco-observatory"
-pages_build_output_dir = "dist"
+compatibility_date = "2024-01-01"
 
-[site]
-bucket = "dist"
+# Cloudflare Pages with Workers Functions
+# Build output goes to dist/public (static) + dist/_worker.js (API)
 
 [build]
-command = "vite build"
+command = "npm run build:all"
+
+[[build.upload]]
+entrypoint = "_worker"
+
+[vars]
+GOOGLE_SHEET_ID = "1uPlVg6vDVbqSLq09j8jgCUBwQUKsD4hwzrwCMwuBYe8"
+VITE_MAPBOX_TOKEN = ""
+VITE_APP_ID = ""
+VITE_FRONTEND_FORGE_API_KEY = ""
+VITE_FRONTEND_FORGE_API_URL = ""
+JWT_SECRET = ""

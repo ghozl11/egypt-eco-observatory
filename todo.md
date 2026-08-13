@@ -31,6 +31,20 @@
 - Renewal reminders are automated via Heartbeat scheduled cron jobs
 
 ## Migration to GitHub + Cloudflare Pages
-- [ ] Export project to GitHub repository
-- [ ] Add Cloudflare Pages build configuration (output directory)
-- [ ] Deliver GitHub repo link and setup instructions to user
+- [x] Export project to GitHub repository
+- [x] Add Cloudflare Pages build configuration (output directory)
+- [x] Deliver GitHub repo link and setup instructions to user
+
+## Cloudflare Workers Migration
+- [ ] Create Hono-based Workers API (organizations, registration, admin, renewal)
+- [ ] Update wrangler.toml for full Pages + Workers setup
+- [ ] Update frontend to call Workers API endpoints
+- [ ] Set up GitHub Actions for auto-deployment to Cloudflare
+- [ ] Test and deliver deployment instructions
+
+## Cloudflare Workers Migration
+- [ ] Create Hono-based Workers API (organizations, registration, admin, renewal)
+- [ ] Update wrangler.toml for full Pages + Workers setup
+- [ ] Update frontend to call Workers API endpoints
+- [ ] Set up GitHub Actions for auto-deployment to Cloudflare
+- [ ] Test and deliver deployment instructions
